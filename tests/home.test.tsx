@@ -53,6 +53,8 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect($("svg")).not.toBeNull();
     expect($('input[type="file"]')).not.toBeNull();
     expect(button("Clear sample")).toBeDefined();
+    // The sample is already loaded, so the source panel does not offer to load it again.
+    expect(button("Load sample data")).toBeUndefined();
     expect(host.querySelector("button:disabled")).toBeNull();
     expect($(".ds-skip")?.getAttribute("href")).toBe("#main");
     const links = [...host.querySelectorAll(".ds-foot a")].map((a) => a.getAttribute("href"));
@@ -68,6 +70,7 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect($("svg")).toBeNull();
     expect($(".sl-sample-note")).toBeNull();
     expect(button("Clear")).toBeUndefined();
+    expect($(".sl-source .ds-actions")?.textContent).toContain("Load sample data");
     press($(".sl-empty .ds-button")!);
     expect($(".ds-head .ds-pill")?.textContent).toBe("Sample data");
     expect($("#source-heading + p")?.textContent).toBe("Sample data generated in this browser · 400 rows read");
