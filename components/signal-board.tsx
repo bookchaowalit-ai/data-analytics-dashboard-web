@@ -152,7 +152,8 @@ export function SignalBoard() {
             Choose CSV file
             <input ref={fileRef} type="file" className="ds-sr" accept=".csv,text/csv" onChange={onFile} />
           </label>
-          <button type="button" className="ds-plain" onClick={loadSample}>Load sample data</button>
+          {/* While the sample is showing, loading it again does nothing new: offer only Clear sample. */}
+          {isDemo ? null : <button type="button" className="ds-plain" onClick={loadSample}>Load sample data</button>}
           {source || issues.length > 0 ? <button type="button" className="ds-plain" onClick={clear}>{isDemo ? "Clear sample" : "Clear"}</button> : null}
         </div>
         <p className="ds-sr" role="status" aria-live="polite">{announcement}</p>
