@@ -40,13 +40,19 @@ afterEach(() => {
 });
 
 describe("Signal Ledger on the Dashboard shell", () => {
-  it("opens with an honest empty state instead of placeholder figures", () => {
+  it("opens on labelled sample data so the chart and figures show at once", () => {
     expect($("h1")?.textContent).toBe("Events over time");
-    expect($(".ds-head .ds-pill")?.textContent).toBe("No data yet");
-    expect($(".sl-empty h2")?.textContent).toBe("No data yet");
-    expect($(".ds-stats")).toBeNull();
-    expect($("svg")).toBeNull();
-    expect(button("Clear")).toBeUndefined();
+    expect($(".ds-head .ds-pill")?.textContent).toBe("Sample data");
+    expect($("#source-heading + p")?.textContent).toBe("Sample data generated in this browser · 400 rows read");
+    expect($(".sl-sample-note")?.textContent).toContain("made-up sample data");
+    expect($(".sl-empty")).toBeNull();
+    expect(stats()).toHaveLength(4);
+    expect(stats()[0]).toMatch(/^Events\d+rows in the window$/);
+    expect(stats()[3]).toMatch(/^Newest event\d\d:\d\dUTC\d+ Nov 2026$/);
+    expect(host.textContent).toContain("Do not read the trend as real behaviour");
+    expect($("svg")).not.toBeNull();
+    expect($('input[type="file"]')).not.toBeNull();
+    expect(button("Clear sample")).toBeDefined();
     expect(host.querySelector("button:disabled")).toBeNull();
     expect($(".ds-skip")?.getAttribute("href")).toBe("#main");
     const links = [...host.querySelectorAll(".ds-foot a")].map((a) => a.getAttribute("href"));
@@ -54,20 +60,24 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect(links).toContain("https://github.com/bookchaowalit-ai/data-analytics-dashboard-web");
   });
 
-  it("loads the sample from the empty state and labels it as sample data", () => {
+  it("clears the sample to an honest empty state, then loads it again from there", () => {
+    press(button("Clear sample")!);
+    expect($(".ds-head .ds-pill")?.textContent).toBe("No data yet");
+    expect($(".sl-empty h2")?.textContent).toBe("No data yet");
+    expect($(".ds-stats")).toBeNull();
+    expect($("svg")).toBeNull();
+    expect($(".sl-sample-note")).toBeNull();
+    expect(button("Clear")).toBeUndefined();
     press($(".sl-empty .ds-button")!);
     expect($(".ds-head .ds-pill")?.textContent).toBe("Sample data");
     expect($("#source-heading + p")?.textContent).toBe("Sample data generated in this browser · 400 rows read");
     expect(stats()).toHaveLength(4);
-    expect(stats()[0]).toMatch(/^Events\d+rows in the window$/);
-    expect(stats()[3]).toMatch(/^Newest event\d\d:\d\dUTC\d+ Nov 2026$/);
     expect(host.textContent).toContain("Do not read the trend as real behaviour");
     expect([...host.querySelectorAll(".ds-chart-x span")].map((s) => s.textContent)).toEqual(["−24h", "−12h", "newest"]);
     expect([...host.querySelectorAll(".ds-rows .ds-row-name")].map((s) => s.textContent).sort()).toEqual(["direct", "organic", "referral"]);
   });
 
   it("switches the period and recomputes the window", () => {
-    press(button("Load sample data")!);
     const events24 = stats()[0];
     press(button("30D")!);
     expect(button("30D")?.getAttribute("aria-pressed")).toBe("true");
@@ -80,10 +90,11 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect(host.querySelectorAll(".ds-table tbody tr")).toHaveLength(7);
   });
 
-  it("reads an uploaded file, names it and clears back to empty", async () => {
+  it("reads an uploaded file in place of the sample, names it and clears back to empty", async () => {
     await upload(new File(["timestamp,segment,value\n2026-11-19T10:00:00Z,web,3\n2026-11-19T11:30:00Z,,2\nbad,web,1"], "events.csv", { type: "text/csv" }));
     expect($(".ds-head .ds-pill")?.textContent).toBe("Your file");
     expect($("#source-heading + p")?.textContent).toBe("events.csv · 2 rows read");
+    expect($(".sl-sample-note")).toBeNull();
     expect($(".sl-issues")?.textContent).toBe("Row 4: invalid timestamp.");
     expect(stats()).toEqual(["Events2rows in the window", "Total value5sum of the value column", "Segments1distinct segment values", "Newest event11:30UTC19 Nov 2026"]);
     expect([...host.querySelectorAll(".ds-rows .ds-row")].map((r) => r.textContent)).toEqual(["web1 events · 60% of value3", "No segment1 events · 40% of value2"]);
@@ -93,11 +104,16 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect($(".sl-issues")).toBeNull();
   });
 
-  it("refuses an oversized or unusable file without losing the empty state", async () => {
+  it("refuses an oversized file and keeps the sample showing", async () => {
     const big = new File(["x"], "big.csv");
     Object.defineProperty(big, "size", { value: MAX_FILE_BYTES + 1 });
     await upload(big);
     expect($(".sl-issues")?.textContent).toContain("larger than 10 MB");
+    expect($(".ds-head .ds-pill")?.textContent).toBe("Sample data");
+    expect(stats()).toHaveLength(4);
+  });
+
+  it("falls back to the empty state for a file with no usable rows, without the sample", async () => {
     await upload(new File(["when,value\n1,2"], "nope.csv"));
     expect($(".sl-issues")?.textContent).toContain('"timestamp"');
     expect($(".sl-empty")).not.toBeNull();
@@ -188,15 +204,15 @@ describe("review fixes 2026-11-19", () => {
     expect(cells).toContain("-0.0123");
   });
 
-  it("moves focus to the results after Load sample from the empty state, and to the file picker after Clear", () => {
+  it("moves focus to the results after Load sample from the empty state, and to the file picker after Clear sample", () => {
+    const clearButton = button("Clear sample")!;
+    clearButton.focus();
+    press(clearButton);
+    expect(document.activeElement).toBe($('input[type="file"]'));
     const empty = $(".sl-empty .ds-button")!;
     empty.focus();
     press(empty);
     expect(document.activeElement).toBe($(".ds-stats"));
-    const clearButton = button("Clear")!;
-    clearButton.focus();
-    press(clearButton);
-    expect(document.activeElement).toBe($('input[type="file"]'));
   });
 
   it("lets a long segment total shrink and wrap instead of squeezing the name (app-local, shell untouched)", () => {
@@ -208,12 +224,12 @@ describe("review fixes 2026-11-19", () => {
   it("announces each load and clear in a polite status region that stays in the page", async () => {
     const status = () => $(".sl-source [role='status']");
     expect(status()?.getAttribute("aria-live")).toBe("polite");
-    expect(status()?.textContent).toBe("");
+    expect(status()?.textContent).toBe("Loaded sample data: 400 rows.");
     await upload(csv(["2026-11-19T10:00:00Z,web,3", "2026-11-19T11:30:00Z,,2"], "events.csv"));
     expect(status()?.textContent).toBe("Loaded events.csv: 2 rows read.");
     press(button("Load sample data")!);
     expect(status()?.textContent).toBe("Loaded sample data: 400 rows.");
-    press(button("Clear")!);
+    press(button("Clear sample")!);
     expect(status()?.textContent).toBe("Cleared. No data loaded.");
   });
 });

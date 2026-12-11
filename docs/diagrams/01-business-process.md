@@ -1,6 +1,6 @@
 # 01 — Business process (As-Is / To-Be)
 
-data-analytics-dashboard-web ("Signal Ledger") คือหน้า dashboard ที่อ่านไฟล์ CSV ของ event ในเบราว์เซอร์แล้วสรุปตามช่วง 24H / 7D / 30D โดยไม่อัปโหลดไฟล์ไปที่ไหน ถ้าไม่มีไฟล์จะแสดง empty state (ไม่มีตัวเลขหลอก) และมีปุ่มโหลดข้อมูลตัวอย่างที่ติดป้าย Sample data; มี `/api/mcp` สรุป CSV แบบ stateless ให้ agent
+data-analytics-dashboard-web ("Signal Ledger") คือหน้า dashboard ที่อ่านไฟล์ CSV ของ event ในเบราว์เซอร์แล้วสรุปตามช่วง 24H / 7D / 30D โดยไม่อัปโหลดไฟล์ไปที่ไหน เปิดหน้ามาจะแสดงข้อมูลตัวอย่างที่ติดป้าย Sample data (เพื่อให้เห็นกราฟทันที) ผู้ใช้เลือกไฟล์ CSV ของตัวเองเพื่อแทนที่ หรือกด Clear sample เพื่อไปที่ empty state (มีปุ่มโหลดข้อมูลตัวอย่างอีกครั้ง); มี `/api/mcp` สรุป CSV แบบ stateless ให้ agent
 
 Last reviewed: 2026-11-28 · commit `83d05a4`
 
@@ -11,11 +11,11 @@ flowchart TD
   DEV["push or PR to main"] --> CI["CI: ci-node (lint, typecheck, test, build) + security scan"]
   DEPLOY["Vercel project bookchaowalit-analytics-dashboard-frontend at analytics-dashboard.bookchaowalit.com (vercel-projects.yaml); no workflow here deploys, what triggers a deploy (Git or CLI) and preview vs production [ต้องยืนยัน]"] --> PAGE
   VISITOR["visitor"] --> PAGE["/ server page"]
-  PAGE --> BOARD["SignalBoard (client component), empty state first"]
+  PAGE --> BOARD["SignalBoard (client component), sample data on open unless the visitor already chose"]
   BOARD -->|"attach CSV"| SIZE{"file over 10 MB?"}
   SIZE -->|yes| BIG["issue: export a smaller range"]
   SIZE -->|no| PARSE["parseEventsCsv in the browser (max 100,000 rows)"]
-  BOARD -->|"Load sample data"| SAMPLE["synthetic CSV labelled Sample data"]
+  BOARD -->|"open page or Load sample data"| SAMPLE["synthetic CSV labelled Sample data"]
   SAMPLE --> PARSE
   PARSE -->|"bad rows"| ISSUES["skipped rows reported as issues"]
   PARSE -->|"0 valid events"| EMPTY["empty state + issues"]

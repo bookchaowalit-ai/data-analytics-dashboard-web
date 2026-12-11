@@ -1,10 +1,12 @@
 # Signal Ledger — analytics dashboard
 
 A browser-only analytics console. Attach a CSV export of events and the page
-summarises it per window (24H / 7D / 30D) without uploading anything. With no
-file attached the page shows an empty state, not placeholder figures; the "Load
-sample data" button fills it with synthetic events labelled "Sample data". The
-page uses the shared Dashboard shell (see DASHBOARD.md).
+summarises it per window (24H / 7D / 30D) without uploading anything. The page
+opens on synthetic sample data labelled "Sample data" so a first visitor sees
+the chart at once; "Choose CSV file" replaces it with your own export and
+"Clear sample" empties the page (the empty state then offers "Load sample data"
+again). Nothing is stored between page loads, so a reload returns to the sample.
+Nothing is uploaded. The page uses the shared Dashboard shell (see DASHBOARD.md).
 
 ## CSV contract
 - Header row with `timestamp` (ISO 8601, epoch seconds, or epoch ms; ISO date-times without an offset are read as UTC).

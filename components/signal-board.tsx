@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { ChartPanel, Pill, Segmented, Stat } from "@/components/dashboard-shell";
 import { WINDOWS, axisTicks, bucketLabel, dayLabel, bucketStarts, newestTimestamp, parseEventsCsv, sampleCsv, segmentBreakdown, summarizeWindow, type AnalyticsEvent, type WindowKey } from "@/lib/analytics";
 
@@ -37,6 +37,8 @@ export function SignalBoard() {
   const focusNext = useRef<"results" | "file" | null>(null);
   const statsRef = useRef<HTMLUListElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Set once the visitor picks a file, loads the sample or clears, so the sample that opens the page never overwrites their choice.
+  const visitorChose = useRef(false);
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
@@ -65,7 +67,8 @@ export function SignalBoard() {
     };
   }, [events, source, windowKey]);
 
-  const load = (text: string, next: Source) => {
+  // Uses only state setters, so it is stable and the mount effect below can depend on it.
+  const load = useCallback((text: string, next: Source) => {
     const result = parseEventsCsv(text);
     setIssues(result.errors);
     setShownSegments(SEGMENT_PAGE);
@@ -79,12 +82,18 @@ export function SignalBoard() {
     setSource(next);
     const count = formatNumber(result.events.length);
     setAnnouncement(next.kind === "demo" ? `Loaded sample data: ${count} rows.` : `Loaded ${next.name}: ${count} rows read.`);
-  };
+  }, []);
+
+  // The page opens on the sample (labelled "Sample data") so a first visitor sees the chart and figures at once.
+  useEffect(() => {
+    if (!visitorChose.current) load(sampleCsv(Date.now()), { kind: "demo" });
+  }, [load]);
 
   const onFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    visitorChose.current = true;
     if (file.size > MAX_FILE_BYTES) {
       setIssues(["The file is larger than 10 MB; export a smaller range."]);
       return;
@@ -92,12 +101,16 @@ export function SignalBoard() {
     load(await file.text(), { kind: "file", name: file.name });
   };
 
-  const loadSample = () => load(sampleCsv(Date.now()), { kind: "demo" });
+  const loadSample = () => {
+    visitorChose.current = true;
+    load(sampleCsv(Date.now()), { kind: "demo" });
+  };
   const loadSampleFromEmpty = () => {
     focusNext.current = "results";
     loadSample();
   };
   const clear = () => {
+    visitorChose.current = true;
     focusNext.current = "file";
     setEvents([]);
     setSource(null);
@@ -133,13 +146,14 @@ export function SignalBoard() {
             <p>{sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}</p>
           </div>
         </div>
+        {isDemo ? <p className="sl-sample-note">This is made-up sample data, so you can see how the page works. Choose your own CSV to replace it, or clear the sample to start empty.</p> : null}
         <div className="ds-actions">
           <label className="ds-button sl-file">
             Choose CSV file
             <input ref={fileRef} type="file" className="ds-sr" accept=".csv,text/csv" onChange={onFile} />
           </label>
           <button type="button" className="ds-plain" onClick={loadSample}>Load sample data</button>
-          {source || issues.length > 0 ? <button type="button" className="ds-plain" onClick={clear}>Clear</button> : null}
+          {source || issues.length > 0 ? <button type="button" className="ds-plain" onClick={clear}>{isDemo ? "Clear sample" : "Clear"}</button> : null}
         </div>
         <p className="ds-sr" role="status" aria-live="polite">{announcement}</p>
         <p>A header row with <code>timestamp</code> (ISO 8601 or epoch), and optional <code>segment</code> and <code>value</code> columns. Read in this browser only, up to 10 MB; nothing is uploaded.</p>
