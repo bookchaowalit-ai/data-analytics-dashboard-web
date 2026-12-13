@@ -26,3 +26,82 @@ html, body { margin: 0; background: var(--ds-bg); }
 .sl-segments .ds-row-value { min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .ds-stats:focus { outline: none; }
 .ds-stats:focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 4px; border-radius: 12px; }
+
+/*
+ * Trading terminal theme (2026-12-11): dark graphite panels with hairline rules, tabular mono figures, an amber
+ * control colour, green for values at or above zero and red for values below, and a ticker strip of the totals.
+ * It overrides the Dashboard shell tokens above (dashboard-shell.css stays byte-identical). One theme in both colour
+ * schemes: the terminal is always graphite.
+ * Contrast (WCAG): --ds-fg on --ds-bg 15.0, on --ds-surface 13.8; --ds-muted on --ds-bg 7.2, on --ds-surface 6.6, on
+ * --ds-selected 5.9; amber --ds-accent on --ds-surface 9.0, --ds-on-accent on amber 9.8; --ds-green on the surface 9.5,
+ * --ds-red 7.4; --ds-grey on --ds-selected 8.2; pills: green 8.6, amber 7.8, red 7.0, grey 7.9 on their tints; focus
+ * ring 12.6 on --ds-bg; field edges and chart grid (--ds-field-line, --ds-chart-grid) 4.5 on the surface, 4.0 on
+ * --ds-selected (UI needs 3:1). Ticker: amber labels 10.4, muted 7.6, green 10.9, red 7.0 on #0b0d0f.
+ */
+:root {
+  --ds-bg: #121417;
+  --ds-surface: #1a1d21;
+  --ds-fg: #e6e8eb;
+  --ds-muted: #9aa3ad;
+  --ds-line: #2a2f35;
+  --ds-hover: rgb(255 255 255 / 6%);
+  --ds-selected: #23272c;
+  --ds-accent: #f5b041;
+  --ds-chart: #3ddc84;
+  --ds-chart-fill: rgb(61 220 132 / 12%);
+  --ds-focus: #ffcf5c;
+  --ds-on-accent: #121417;
+  --ds-field-line: #7a848f;
+  --ds-chart-grid: #7a848f;
+  --ds-meter-track-selected: #2a2f35;
+  --ds-green: #3ddc84; --ds-green-bg: #0f2a1b;
+  --ds-amber: #f5b041; --ds-amber-bg: #33270f;
+  --ds-grey: #b9c0c8; --ds-grey-bg: #262a30;
+  --ds-red: #ff8a80; --ds-red-bg: #3a1715;
+  --ds-shadow: none;
+  --ds-font: var(--font-barlow, "Barlow"), "Segoe UI", "Noto Sans Thai", sans-serif;
+  --sl-mono: var(--font-martian, "Martian Mono"), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sl-tape: #0b0d0f;
+  color-scheme: dark;
+}
+
+/* Square terminal panels: hairline rules, no soft shadows, small radii. */
+.ds-top { background: var(--sl-tape); border-bottom-color: var(--ds-line); }
+.ds-brand { font-family: var(--sl-mono); font-size: 15px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.ds-brand::before { content: ""; align-self: center; width: 8px; height: 14px; margin-right: 2px; background: var(--ds-accent); }
+.ds-brand small { font-family: var(--ds-font); font-size: 14px; letter-spacing: 0; text-transform: none; }
+.ds-top nav a, .ds-plain, .ds-button, .ds-skip { border-radius: 4px; }
+.ds-head h1 { font-size: clamp(30px, 4vw, 40px); font-weight: 600; letter-spacing: -.01em; }
+.ds-head p { font-family: var(--sl-mono); font-size: 13px; letter-spacing: .02em; text-transform: uppercase; }
+.ds-pill { border-radius: 3px; font-family: var(--sl-mono); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.ds-segmented { border-radius: 4px; background: var(--ds-surface); box-shadow: inset 0 0 0 1px var(--ds-line); }
+.ds-segmented button { border-radius: 3px; font-family: var(--sl-mono); font-size: 13px; }
+.ds-segmented button[aria-pressed="true"] { background: var(--ds-accent); color: var(--ds-on-accent); box-shadow: none; }
+.ds-panel, .ds-stat { border: 1px solid var(--ds-line); border-radius: 4px; box-shadow: none; }
+.ds-panel-head h2 { font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.ds-stat-label { font-family: var(--sl-mono); font-size: 12px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; }
+.ds-stat-value { font-family: var(--sl-mono); font-size: 28px; font-weight: 500; letter-spacing: -.02em; }
+.ds-stat-value small { font-family: var(--sl-mono); font-size: 13px; }
+.ds-row-value, .ds-table, .ds-chart-y, .ds-chart-x, .ds-chart-peak-row, .ds-chart-unit, .sl-source code { font-family: var(--sl-mono); }
+.ds-row-value { font-size: 14px; font-weight: 500; }
+.ds-meter { height: 4px; border-radius: 1px; }
+.ds-meter span { background: var(--ds-green); }
+.ds-button { font-weight: 600; letter-spacing: .02em; }
+.sl-issues { border-radius: 4px; }
+@media (max-width: 560px) {
+  .ds-stats { border: 1px solid var(--ds-line); border-radius: 4px; }
+  .ds-stat { border: 0; border-radius: 0; }
+  .ds-stat-label { font-size: 13px; }
+  .ds-stat-value { font-size: 22px; }
+}
+
+/* Signature: the ticker strip. One line of tape with the window's totals and each segment's value, green at or above
+   zero and red below. Decorative (aria-hidden): the tiles and the segment list carry the same figures for everyone. */
+.sl-ticker { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; padding: 8px 4px; overflow: hidden; border-top: 1px solid var(--ds-line); border-bottom: 1px solid var(--ds-line); background: var(--sl-tape); font-family: var(--sl-mono); font-size: 12px; font-variant-numeric: tabular-nums; letter-spacing: .04em; list-style: none; text-transform: uppercase; }
+.sl-ticker li { display: inline-flex; align-items: baseline; gap: 8px; min-width: 0; padding: 2px 10px; overflow-wrap: anywhere; }
+.sl-ticker b { color: var(--ds-accent); font-weight: 600; }
+.sl-ticker span { color: var(--ds-fg); }
+.sl-ticker small { color: var(--ds-muted); font-size: 12px; }
+.sl-ticker [data-sign="up"] { color: var(--ds-green); }
+.sl-ticker [data-sign="down"] { color: var(--ds-red); }
+@media (forced-colors: active) { .sl-ticker { border: 1px solid CanvasText; } .ds-brand::before { forced-color-adjust: none; background: CanvasText; } }

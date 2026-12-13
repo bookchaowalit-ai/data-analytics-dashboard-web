@@ -9,7 +9,10 @@ import Home from "@/app/page";
 import RootLayout from "@/app/layout";
 import { MAX_FILE_BYTES } from "@/components/signal-board";
 
-vi.mock("next/font/google", () => ({ Geist: () => ({ variable: "font-geist" }) }));
+vi.mock("next/font/google", () => ({
+  Barlow: () => ({ variable: "font-barlow" }),
+  Martian_Mono: () => ({ variable: "font-martian" }),
+}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const NOW = Date.UTC(2026, 10, 19, 12, 0);
@@ -218,6 +221,20 @@ describe("review fixes 2026-11-19", () => {
     expect(document.activeElement).toBe($(".ds-stats"));
   });
 
+  it("runs a ticker strip of the totals and the largest segments, green at or above zero and red below", async () => {
+    await upload(csv(["2026-11-19T09:00:00Z,web,5", "2026-11-19T10:00:00Z,refunds,-20", "2026-11-19T11:00:00Z,,3"]));
+    const ticker = $(".sl-ticker")!;
+    // Decorative: the tiles and the segment list carry the same figures for screen readers.
+    expect(ticker.getAttribute("aria-hidden")).toBe("true");
+    const items = [...ticker.querySelectorAll("li")].map((li) => [li.querySelector("b")?.textContent, li.querySelector("span")?.textContent, li.querySelector("span")?.getAttribute("data-sign")]);
+    expect(items.slice(0, 3)).toEqual([["Events", "3", null], ["Value", "-12", "down"], ["Segments", "2", null]]);
+    expect(items).toContainEqual(["web", "5", "up"]);
+    expect(items).toContainEqual(["refunds", "-20", "down"]);
+    expect(items).toContainEqual(["No segment", "3", "up"]);
+    press(button("Clear")!);
+    expect($(".sl-ticker")).toBeNull();
+  });
+
   it("lets a long segment total shrink and wrap instead of squeezing the name (app-local, shell untouched)", () => {
     const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
     expect(css).toMatch(/\.sl-segments \.ds-row \{[^}]*grid-template-columns: minmax\(50%, 1fr\) minmax\(0, max-content\)/);
@@ -238,8 +255,8 @@ describe("review fixes 2026-11-19", () => {
 });
 
 describe("layout and metadata", () => {
-  it("uses Geist on <html>", () => {
-    expect(renderToString(<RootLayout><p>child</p></RootLayout>)).toContain('<html lang="en" class="font-geist">');
+  it("puts the Barlow and Martian Mono variables on <html>", () => {
+    expect(renderToString(<RootLayout><p>child</p></RootLayout>)).toContain('<html lang="en" class="font-barlow font-martian">');
   });
 
   // SITE_URL is read when lib/site loads, so each case sets the environment first and imports fresh modules.

@@ -24,6 +24,22 @@ export function formatValue(value: number): string {
 /** Segment rows rendered at a time; the stats and shares still use every segment. */
 export const SEGMENT_PAGE = 50;
 
+type TickerItem = { label: string; value: string; sign?: "up" | "down" };
+/** Green at or above zero, red below. */
+export const signOf = (value: number): "up" | "down" => (exact(value) < 0 ? "down" : "up");
+
+/** The ticker strip: the window's totals and its largest segments on one line of tape. Decorative: the stat tiles
+ * and the segment list carry the same figures, so screen readers skip it. */
+export function Ticker({ items }: { items: TickerItem[] }) {
+  return (
+    <ul className="sl-ticker" aria-hidden="true">
+      {items.map((item, index) => (
+        <li key={index}><b>{item.label}</b><span data-sign={item.sign}>{item.value}</span></li>
+      ))}
+    </ul>
+  );
+}
+
 /** The interactive board: data source, period switch, stat tiles, chart and segment breakdown. */
 export function SignalBoard() {
   const [windowKey, setWindowKey] = useState<WindowKey>("24H");
@@ -167,6 +183,14 @@ export function SignalBoard() {
 
       {view ? (
         <>
+          <Ticker
+            items={[
+              { label: "Events", value: formatNumber(view.summary.eventCount) },
+              { label: "Value", value: formatValue(view.summary.total), sign: signOf(view.summary.total) },
+              { label: "Segments", value: formatNumber(view.summary.segments) },
+              ...view.segments.slice(0, 3).map((row) => ({ label: row.segment || "No segment", value: formatValue(row.total), sign: signOf(row.total) })),
+            ]}
+          />
           <ul ref={statsRef} tabIndex={-1} className="ds-stats" aria-label={`${Period} at a glance`}>
             <Stat label="Events" value={formatNumber(view.summary.eventCount)} note="rows in the window" />
             <Stat label="Total value" value={formatValue(view.summary.total)} note="sum of the value column" />
