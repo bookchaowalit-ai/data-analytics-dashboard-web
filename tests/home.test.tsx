@@ -65,6 +65,15 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect(links).toContain("https://github.com/bookchaowalit-ai/data-analytics-dashboard-web");
   });
 
+  it("has the sample's layout in the server's HTML, so nothing jumps when it loads", () => {
+    const html = renderToString(<Home />);
+    expect(html).toContain("sl-sample-note");
+    expect(html).toContain('data-opening="true"');
+    expect($("[data-opening]")).toBeNull(); // the sample is in
+    press(button("Clear sample")!);
+    expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);
+  });
+
   it("clears the sample to an honest empty state, then loads it again from there", () => {
     press(button("Clear sample")!);
     expect($(".ds-head .ds-pill")?.textContent).toBe("No data yet");
