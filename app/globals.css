@@ -17,6 +17,7 @@ html, body { margin: 0; background: var(--ds-bg); }
 .sl-empty[data-opening] { box-sizing: border-box; min-height: 610px; align-content: start; }
 @media (max-width: 899px) { .sl-empty[data-opening] { min-height: 1095px; } }
 @media (max-width: 640px) { .sl-empty[data-opening] { min-height: 1122px; } }
+@media (scripting: none) { .sl-empty[data-opening] { min-height: 0; } }
 .sl-empty h2 { margin: 0; font-size: 20px; font-weight: 700; }
 .sl-empty p { max-width: 46ch; margin: 0; color: var(--ds-muted); font-size: 15px; line-height: 1.6; }
 .sl-empty .ds-actions { justify-content: center; margin-top: 8px; }
