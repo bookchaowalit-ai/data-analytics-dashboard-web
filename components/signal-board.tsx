@@ -131,6 +131,7 @@ export function SignalBoard() {
   const clear = () => {
     visitorChose.current = true;
     focusNext.current = "file";
+    setOpening(false);
     setEvents([]);
     setSource(null);
     setIssues([]);
@@ -143,7 +144,7 @@ export function SignalBoard() {
   };
 
   const isDemo = opening || source?.kind === "demo";
-  const sourceLine = isDemo ? "Sample data generated in this browser" : source === null ? "No data loaded" : source.name;
+  const sourceLine = opening ? "Making the sample data in this browser" : isDemo ? "Sample data generated in this browser" : source === null ? "No data loaded" : source.name;
 
   return (
     <main id="main" tabIndex={-1} className="ds-main">
