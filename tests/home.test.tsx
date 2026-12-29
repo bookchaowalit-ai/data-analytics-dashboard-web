@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { act } from "react";
+import { act, useLayoutEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -59,6 +59,49 @@ describe("Signal Ledger on the Dashboard shell", () => {
     const links = [...host.querySelectorAll(".ds-foot a")].map((a) => a.getAttribute("href"));
     expect(links).toContain("https://bookchaowalit.com/");
     expect(links).toContain("https://github.com/bookchaowalit-ai/data-analytics-dashboard-web");
+  });
+
+  it("has the sample's layout in the server's HTML, so nothing jumps when it loads", () => {
+    const html = renderToString(<Home />);
+    expect(html).toContain("sl-sample-note");
+    expect(html).toContain('data-opening="true"');
+    expect(html).toContain("Making the sample data in this browser");
+    expect(html).toContain("<noscript><p>This page needs JavaScript"); // and says so when the sample can never arrive
+    expect($("[data-opening]")).toBeNull(); // the sample is in
+    press(button("Clear sample")!);
+    expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);
+  });
+
+  it("holds the room of the row count while the sample is being made", () => {
+    const server = document.createElement("div");
+    server.innerHTML = renderToString(<Home />);
+    const pending = server.querySelector(".sl-pending");
+    expect(pending?.getAttribute("aria-hidden")).toBe("true");
+    // The same words that follow the line once the sample is in.
+    expect($("#source-heading + p")?.textContent?.endsWith(pending!.textContent!)).toBe(true);
+    expect($(".sl-pending")).toBeNull();
+  });
+
+  it("stops saying the sample is being made when a too-large file is refused before it starts", async () => {
+    act(() => root.unmount());
+    const big = new File(["x"], "big.csv", { type: "text/csv" });
+    Object.defineProperty(big, "size", { value: MAX_FILE_BYTES + 1 });
+    // A layout effect runs before the page's startup effect, so the file is chosen first.
+    function ChooseFirst() {
+      useLayoutEffect(() => {
+        const input = $('input[type="file"]') as HTMLInputElement;
+        Object.defineProperty(input, "files", { configurable: true, value: [big] });
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, []);
+      return null;
+    }
+    root = createRoot(host);
+    await act(async () => root.render(<><Home /><ChooseFirst /></>));
+
+    expect($(".sl-issues")?.textContent).toContain("larger than 10 MB");
+    expect($("#source-heading + p")?.textContent).toBe("No data loaded");
+    expect($(".ds-head .ds-pill")?.textContent).toBe("No data yet");
+    expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);
   });
 
   it("clears the sample to an honest empty state, then loads it again from there", () => {

@@ -45,6 +45,8 @@ export function SignalBoard() {
   const [windowKey, setWindowKey] = useState<WindowKey>("24H");
   const [events, setEvents] = useState<AnalyticsEvent[]>([]);
   const [source, setSource] = useState<Source | null>(null);
+  // True in the server's HTML and until the sample is in: the page keeps the sample's layout, so nothing jumps.
+  const [opening, setOpening] = useState(true);
   const [issues, setIssues] = useState<string[]>([]);
   const [shownSegments, setShownSegments] = useState(SEGMENT_PAGE);
   // Said once per load or clear in a status region that stays in the page, so screen readers hear where figures come from.
@@ -86,6 +88,7 @@ export function SignalBoard() {
   // Uses only state setters, so it is stable and the mount effect below can depend on it.
   const load = useCallback((text: string, next: Source) => {
     const result = parseEventsCsv(text);
+    setOpening(false);
     setIssues(result.errors);
     setShownSegments(SEGMENT_PAGE);
     if (result.events.length === 0) {
@@ -111,6 +114,8 @@ export function SignalBoard() {
     if (!file) return;
     visitorChose.current = true;
     if (file.size > MAX_FILE_BYTES) {
+      // Refused before the sample started: the sample will not come, so stop saying it is being made.
+      setOpening(false);
       setIssues(["The file is larger than 10 MB; export a smaller range."]);
       return;
     }
@@ -128,6 +133,7 @@ export function SignalBoard() {
   const clear = () => {
     visitorChose.current = true;
     focusNext.current = "file";
+    setOpening(false);
     setEvents([]);
     setSource(null);
     setIssues([]);
@@ -139,8 +145,8 @@ export function SignalBoard() {
     setShownSegments(SEGMENT_PAGE);
   };
 
-  const isDemo = source?.kind === "demo";
-  const sourceLine = source === null ? "No data loaded" : isDemo ? "Sample data generated in this browser" : source.name;
+  const isDemo = opening || source?.kind === "demo";
+  const sourceLine = opening ? "Making the sample data in this browser" : isDemo ? "Sample data generated in this browser" : source === null ? "No data loaded" : source.name;
 
   return (
     <main id="main" tabIndex={-1} className="ds-main">
@@ -149,7 +155,7 @@ export function SignalBoard() {
           <h1>Events over time</h1>
           <p>
             {Period} · per {BUCKET_UNIT[windowKey]} · UTC
-            {source ? <Pill tone={isDemo ? "grey" : "green"}>{isDemo ? "Sample data" : "Your file"}</Pill> : <Pill tone="amber">No data yet</Pill>}
+            {source || opening ? <Pill tone={isDemo ? "grey" : "green"}>{isDemo ? "Sample data" : "Your file"}</Pill> : <Pill tone="amber">No data yet</Pill>}
           </p>
         </div>
         <Segmented label="Period" options={PERIODS} value={windowKey} onChange={pickWindow} />
@@ -159,7 +165,11 @@ export function SignalBoard() {
         <div className="ds-panel-head">
           <div>
             <h2 id="source-heading">Data source</h2>
-            <p>{sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}</p>
+            <p>
+              {sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}
+              {/* Unseen until the sample is in: it holds the room of the row count, so a narrow screen does not gain a line. */}
+              {opening ? <span className="sl-pending" aria-hidden="true"> · 400 rows read</span> : null}
+            </p>
           </div>
         </div>
         {isDemo ? <p className="sl-sample-note">This is made-up sample data, so you can see how the page works. Choose your own CSV to replace it, or clear the sample to start empty.</p> : null}
@@ -170,7 +180,7 @@ export function SignalBoard() {
           </label>
           {/* While the sample is showing, loading it again does nothing new: offer only Clear sample. */}
           {isDemo ? null : <button type="button" className="ds-plain" onClick={loadSample}>Load sample data</button>}
-          {source || issues.length > 0 ? <button type="button" className="ds-plain" onClick={clear}>{isDemo ? "Clear sample" : "Clear"}</button> : null}
+          {source || opening || issues.length > 0 ? <button type="button" className="ds-plain" onClick={clear}>{isDemo ? "Clear sample" : "Clear"}</button> : null}
         </div>
         <p className="ds-sr" role="status" aria-live="polite">{announcement}</p>
         <p>A header row with <code>timestamp</code> (ISO 8601 or epoch), and optional <code>segment</code> and <code>value</code> columns. Read in this browser only, up to 10 MB; nothing is uploaded.</p>
@@ -288,8 +298,9 @@ export function SignalBoard() {
           </p>
         </>
       ) : (
-        <section className="ds-panel sl-empty" aria-labelledby="empty-heading">
+        <section className="ds-panel sl-empty" data-opening={opening || undefined} aria-labelledby="empty-heading">
           <h2 id="empty-heading">No data yet</h2>
+          {opening ? <noscript><p>This page needs JavaScript to read a file or make the sample. Turn it on and reload.</p></noscript> : null}
           <p>Choose a CSV export of events to see counts, value, segments and the trend for the last 24 hours, 7 or 30 days. Or load sample data to see how it works first.</p>
           <div className="ds-actions">
             <button type="button" className="ds-button" onClick={loadSampleFromEmpty}>Load sample data</button>
