@@ -9,8 +9,8 @@ overrides its tokens and a few shapes. `dashboard-shell.css` stays byte-identica
 
 ## Type
 
-- **Barlow** (400/500/600, `next/font`): headings, body text and buttons. Thai falls back to Noto Sans Thai.
-- **Martian Mono** (variable, `next/font`): every number (tiles, chart axes, table, segment values), the
+- **Barlow** (400/500/600, `app/fonts.ts`): headings, body text and buttons. Thai falls back to Noto Sans Thai.
+- **Martian Mono** (variable, `app/fonts.ts`): every number (tiles, chart axes, table, segment values), the
   brand, labels in small caps (tile labels, period line, pills, panel titles) and the ticker.
 
 ## Palette (one theme: graphite in light and dark colour schemes)

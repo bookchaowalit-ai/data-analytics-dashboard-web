@@ -1,5 +1,11 @@
 import type { NextConfig } from "next";
 
+// File names in public/fonts hold a content hash (app/fonts.css).
+const FONT_CACHE = {
+  source: "/fonts/:file*",
+  headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+};
+
 const nextConfig: NextConfig = {
   async headers() {
     return [{
@@ -10,7 +16,7 @@ const nextConfig: NextConfig = {
         // Only our own sites may show this app in a frame.
         { key: "Content-Security-Policy", value: "frame-ancestors 'self' https://bookchaowalit.com https://*.bookchaowalit.com" },
       ],
-    }];
+    }, FONT_CACHE];
   },
   // The old portfolio link page now lives on the main site.
   async redirects() {
