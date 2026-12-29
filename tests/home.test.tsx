@@ -66,6 +66,7 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect(html).toContain("sl-sample-note");
     expect(html).toContain('data-opening="true"');
     expect(html).toContain("Making the sample data in this browser");
+    expect(html).toContain("<noscript><p>This page needs JavaScript"); // and says so when the sample can never arrive
     expect($("[data-opening]")).toBeNull(); // the sample is in
     press(button("Clear sample")!);
     expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);

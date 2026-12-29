@@ -294,6 +294,7 @@ export function SignalBoard() {
       ) : (
         <section className="ds-panel sl-empty" data-opening={opening || undefined} aria-labelledby="empty-heading">
           <h2 id="empty-heading">No data yet</h2>
+          {opening ? <noscript><p>This page needs JavaScript to read a file or make the sample. Turn it on and reload.</p></noscript> : null}
           <p>Choose a CSV export of events to see counts, value, segments and the trend for the last 24 hours, 7 or 30 days. Or load sample data to see how it works first.</p>
           <div className="ds-actions">
             <button type="button" className="ds-button" onClick={loadSampleFromEmpty}>Load sample data</button>
