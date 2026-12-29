@@ -16,7 +16,10 @@ html, body { margin: 0; background: var(--ds-bg); }
  * with the sample, 320 to 1920 px), so the footer does not jump. */
 .sl-empty[data-opening] { box-sizing: border-box; min-height: 610px; align-content: start; }
 @media (max-width: 899px) { .sl-empty[data-opening] { min-height: 1095px; } }
-@media (max-width: 640px) { .sl-empty[data-opening] { min-height: 1122px; } }
+@media (min-width: 795px) and (max-width: 899px) { .sl-empty[data-opening] { min-height: 1072px; } }
+@media (max-width: 677px) { .sl-empty[data-opening] { min-height: 1122px; } }
+@media (max-width: 396px) { .sl-empty[data-opening] { min-height: 1195px; } }
+.sl-pending { visibility: hidden; }
 /* Without JavaScript the sample never arrives: leave only the note that says so. */
 @media (scripting: none) {
   .sl-empty[data-opening] { min-height: 0; }

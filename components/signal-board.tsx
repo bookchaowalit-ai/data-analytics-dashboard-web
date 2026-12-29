@@ -114,6 +114,8 @@ export function SignalBoard() {
     if (!file) return;
     visitorChose.current = true;
     if (file.size > MAX_FILE_BYTES) {
+      // Refused before the sample started: the sample will not come, so stop saying it is being made.
+      setOpening(false);
       setIssues(["The file is larger than 10 MB; export a smaller range."]);
       return;
     }
@@ -163,7 +165,11 @@ export function SignalBoard() {
         <div className="ds-panel-head">
           <div>
             <h2 id="source-heading">Data source</h2>
-            <p>{sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}</p>
+            <p>
+              {sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}
+              {/* Unseen until the sample is in: it holds the room of the row count, so a narrow screen does not gain a line. */}
+              {opening ? <span className="sl-pending" aria-hidden="true"> · 400 rows read</span> : null}
+            </p>
           </div>
         </div>
         {isDemo ? <p className="sl-sample-note">This is made-up sample data, so you can see how the page works. Choose your own CSV to replace it, or clear the sample to start empty.</p> : null}
