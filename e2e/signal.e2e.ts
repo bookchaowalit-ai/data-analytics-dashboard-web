@@ -124,7 +124,7 @@ test("a CSV is read in the browser and every figure matches the hand calculation
 
   // 30D: delta 1000 joins: 1,124.5, 6 events, 4 segments; delta 89%, gamma 9%, alpha 1%, beta 1%.
   await period(page, "30D").click();
-  expect(asked.filter((url) => !url.startsWith("http://localhost"))).toEqual([]);
+  expect(asked.filter((url) => !url.startsWith("http://127.0.0.1"))).toEqual([]);
   const month = stats(page, "Last 30 days");
   await expect(month).toContainText("Events6");
   await expect(month).toContainText("Total value1,124.5");
