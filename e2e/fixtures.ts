@@ -16,6 +16,12 @@ export async function watch(page: Page, baseURL: string, failing: () => boolean 
     if (failing() && message.text().startsWith("Failed to load resource")) return;
     problems.push(`console: ${message.text()}`);
   });
+  // A request that never got an answer. ERR_ABORTED is the browser dropping one itself, e.g. on leaving the page.
+  page.on("requestfailed", (request) => {
+    const why = request.failure()?.errorText ?? "";
+    if (!failing() && request.url().startsWith(baseURL) && !why.includes("ERR_ABORTED"))
+      problems.push(`${why} ${request.url()}`);
+  });
   page.on("response", (response) => {
     if (!failing() && response.status() >= 400 && response.url().startsWith(baseURL))
       problems.push(`${response.status()} ${response.url()}`);

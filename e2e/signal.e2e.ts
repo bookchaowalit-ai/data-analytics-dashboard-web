@@ -88,7 +88,7 @@ test("a CSV is read in the browser and every figure matches the hand calculation
   // 24H: 24.5 over 4 events; alpha 15 = 61%, beta 9.5 = 39%; newest 12:00 on 10 Mar 2026.
   const day = stats(page, "Last 24 hours");
   await expect(day).toContainText("Events4");
-  await expect(day).toContainText("Total value24.5");
+  await expect(day).toContainText(/Total value24\.5(?!\d)/);
   await expect(day).toContainText("Segments2");
   await expect(day).toContainText("Newest event12:00UTC10 Mar 2026");
   const list = segments(page).getByRole("listitem");
@@ -124,7 +124,8 @@ test("a CSV is read in the browser and every figure matches the hand calculation
 
   // 30D: delta 1000 joins: 1,124.5, 6 events, 4 segments; delta 89%, gamma 9%, alpha 1%, beta 1%.
   await period(page, "30D").click();
-  expect(asked.filter((url) => !url.startsWith("http://127.0.0.1"))).toEqual([]);
+  const own = new URL(page.url()).origin;
+  expect(asked.filter((url) => new URL(url).origin !== own)).toEqual([]);
   const month = stats(page, "Last 30 days");
   await expect(month).toContainText("Events6");
   await expect(month).toContainText("Total value1,124.5");
@@ -285,6 +286,7 @@ test("the MCP endpoint summarises a CSV the same way, and rejects bad calls", as
     await call({ name: "summarize_events_csv", arguments: { csv: CSV, window: "1Y" } })
   ).json();
   expect(JSON.stringify(bad)).toContain("Unknown window");
+  expect(bad.error !== undefined || bad.result?.isError === true).toBe(true);
   const malformed = await request.post("/api/mcp", {
     data: Buffer.from("{not json"),
     headers: { "content-type": "application/json" },
