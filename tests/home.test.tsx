@@ -9,10 +9,6 @@ import Home from "@/app/page";
 import RootLayout from "@/app/layout";
 import { MAX_FILE_BYTES } from "@/components/signal-board";
 
-vi.mock("next/font/google", () => ({
-  Barlow: () => ({ variable: "font-barlow" }),
-  Martian_Mono: () => ({ variable: "font-martian" }),
-}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const NOW = Date.UTC(2026, 10, 19, 12, 0);
@@ -266,7 +262,7 @@ describe("review fixes 2026-11-19", () => {
 
 describe("layout and metadata", () => {
   it("puts the Barlow and Martian Mono variables on <html>", () => {
-    expect(renderToString(<RootLayout><p>child</p></RootLayout>)).toContain('<html lang="en" class="font-barlow font-martian">');
+    expect(renderToString(<RootLayout><p>child</p></RootLayout>)).toContain('<html lang="en" class="ff-barlow ff-martian">');
   });
 
   // SITE_URL is read when lib/site loads, so each case sets the environment first and imports fresh modules.
