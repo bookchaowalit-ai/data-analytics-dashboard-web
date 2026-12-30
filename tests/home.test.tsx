@@ -65,7 +65,7 @@ describe("Signal Ledger on the Dashboard shell", () => {
     const html = renderToString(<Home />);
     expect(html).toContain("sl-sample-note");
     expect(html).toContain('data-opening="true"');
-    expect(html).toContain("Making the sample data in this browser");
+    expect(html).toContain("Making the sample data…");
     expect(html).toContain("<noscript><p>This page needs JavaScript"); // and says so when the sample can never arrive
     expect($("[data-opening]")).toBeNull(); // the sample is in
     press(button("Clear sample")!);
@@ -77,8 +77,8 @@ describe("Signal Ledger on the Dashboard shell", () => {
     server.innerHTML = renderToString(<Home />);
     const pending = server.querySelector(".sl-pending");
     expect(pending?.getAttribute("aria-hidden")).toBe("true");
-    // The same words that follow the line once the sample is in.
-    expect($("#source-heading + p")?.textContent?.endsWith(pending!.textContent!)).toBe(true);
+    // The same words as the line once the sample is in, so both take the same room.
+    expect(pending?.textContent).toBe($("#source-heading + p")?.textContent);
     expect($(".sl-pending")).toBeNull();
   });
 
@@ -101,6 +101,32 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect($(".sl-issues")?.textContent).toContain("larger than 10 MB");
     expect($("#source-heading + p")?.textContent).toBe("No data loaded");
     expect($(".ds-head .ds-pill")?.textContent).toBe("No data yet");
+    expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);
+  });
+
+  it("says so when a file cannot be read, also when it was chosen before the sample started", async () => {
+    const broken = () => {
+      const file = new File(["x"], "gone.csv", { type: "text/csv" });
+      Object.defineProperty(file, "text", { value: () => Promise.reject(new Error("NotReadableError")) });
+      return file;
+    };
+    await upload(broken());
+    expect($(".sl-issues")?.textContent).toContain("could not be read");
+    expect($(".ds-head .ds-pill")?.textContent).toBe("Sample data");
+
+    act(() => root.unmount());
+    function ChooseFirst() {
+      useLayoutEffect(() => {
+        const input = $('input[type="file"]') as HTMLInputElement;
+        Object.defineProperty(input, "files", { configurable: true, value: [broken()] });
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }, []);
+      return null;
+    }
+    root = createRoot(host);
+    await act(async () => root.render(<><Home /><ChooseFirst /></>));
+    expect($(".sl-issues")?.textContent).toContain("could not be read");
+    expect($("#source-heading + p")?.textContent).toBe("No data loaded");
     expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);
   });
 

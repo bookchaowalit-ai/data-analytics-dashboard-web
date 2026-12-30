@@ -8,6 +8,7 @@ type Source = { kind: "file"; name: string } | { kind: "demo" };
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const PERIODS = (Object.keys(WINDOWS) as WindowKey[]).map((id) => ({ id, label: id }));
+const SAMPLE_LINE = "Sample data generated in this browser";
 const BUCKET_UNIT: Record<WindowKey, string> = { "24H": "hour", "7D": "day", "30D": "day" };
 const numberFormat = new Intl.NumberFormat("en-US");
 const formatNumber = (value: number) => numberFormat.format(Math.round(value * 100) / 100);
@@ -119,7 +120,16 @@ export function SignalBoard() {
       setIssues(["The file is larger than 10 MB; export a smaller range."]);
       return;
     }
-    load(await file.text(), { kind: "file", name: file.name });
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      // Moved, deleted or locked since it was picked. What was on screen stays, as with a file that is too large.
+      setOpening(false);
+      setIssues(["The file could not be read. Check that it is still there, then choose it again."]);
+      return;
+    }
+    load(text, { kind: "file", name: file.name });
   };
 
   const loadSample = () => {
@@ -146,7 +156,7 @@ export function SignalBoard() {
   };
 
   const isDemo = opening || source?.kind === "demo";
-  const sourceLine = opening ? "Making the sample data in this browser" : isDemo ? "Sample data generated in this browser" : source === null ? "No data loaded" : source.name;
+  const sourceLine = isDemo ? SAMPLE_LINE : source === null ? "No data loaded" : source.name;
 
   return (
     <main id="main" tabIndex={-1} className="ds-main">
@@ -165,11 +175,15 @@ export function SignalBoard() {
         <div className="ds-panel-head">
           <div>
             <h2 id="source-heading">Data source</h2>
-            <p>
-              {sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}
-              {/* Unseen until the sample is in: it holds the room of the row count, so a narrow screen does not gain a line. */}
-              {opening ? <span className="sl-pending" aria-hidden="true"> · 400 rows read</span> : null}
-            </p>
+            {opening ? (
+              // The line of the loaded sample, unseen, holds the room it will take, so no screen width gains or loses a line.
+              <p className="sl-opening">
+                <span className="sl-pending" aria-hidden="true">{`${SAMPLE_LINE} · 400 rows read`}</span>
+                <span className="sl-now">Making the sample data…</span>
+              </p>
+            ) : (
+              <p>{sourceLine}{source ? ` · ${formatNumber(events.length)} rows read` : ""}</p>
+            )}
           </div>
         </div>
         {isDemo ? <p className="sl-sample-note">This is made-up sample data, so you can see how the page works. Choose your own CSV to replace it, or clear the sample to start empty.</p> : null}
