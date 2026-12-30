@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, open, ready, test } from "./fixtures";
 
 /** A page is settled when React controls it and its stylesheet is applied. */
@@ -35,6 +35,13 @@ const file = (name: string, text: string | Buffer) => ({
 const chooser = (page: Page) => page.getByLabel("Choose CSV file");
 const stats = (page: Page, period: string) =>
   page.getByRole("list", { name: `${period} at a glance` });
+// The whole text of one element, so "8%" does not pass on "18%", nor "24.5" on "124.5".
+const figure = (list: Locator, label: string) =>
+  list
+    .getByRole("listitem")
+    .filter({ has: list.page().locator(".ds-stat-label", { hasText: label }) })
+    .locator(".ds-stat-value");
+const detail = (row: Locator) => row.locator(".ds-row-detail");
 const segments = (page: Page) =>
   page
     .getByRole("region")
@@ -55,7 +62,7 @@ test("opens on the sample: figures agree with each other and the data is labelle
   await expect(page.getByText("Sample data generated in this browser")).toBeVisible();
   await period(page, "30D").click();
   const glance = stats(page, "Last 30 days");
-  await expect(glance).toContainText("Segments3");
+  await expect(figure(glance, "Segments")).toHaveText("3");
   // 400 events of value 1 each: nearly all fall in the newest 30 days; events = total value.
   const text = (await glance.innerText()).replace(/\s+/g, " ");
   const events = Number(/Events ([\d,]+)/i.exec(text)![1].replace(/,/g, ""));
@@ -87,18 +94,18 @@ test("a CSV is read in the browser and every figure matches the hand calculation
 
   // 24H: 24.5 over 4 events; alpha 15 = 61%, beta 9.5 = 39%; newest 12:00 on 10 Mar 2026.
   const day = stats(page, "Last 24 hours");
-  await expect(day).toContainText("Events4");
-  await expect(day).toContainText(/Total value24\.5(?!\d)/);
-  await expect(day).toContainText("Segments2");
+  await expect(figure(day, "Events")).toHaveText("4");
+  await expect(figure(day, "Total value")).toHaveText("24.5");
+  await expect(figure(day, "Segments")).toHaveText("2");
   await expect(day).toContainText("Newest event12:00UTC10 Mar 2026");
   const list = segments(page).getByRole("listitem");
   await expect(list).toHaveCount(2);
   await expect(list.nth(0)).toContainText("alpha");
-  await expect(list.nth(0)).toContainText("2 events · 61% of value");
-  await expect(list.nth(0)).toContainText("15");
+  await expect(detail(list.nth(0))).toHaveText("2 events · 61% of value");
+  await expect(list.nth(0).locator(".ds-row-value")).toHaveText("15");
   await expect(list.nth(1)).toContainText("beta");
-  await expect(list.nth(1)).toContainText("2 events · 39% of value");
-  await expect(list.nth(1)).toContainText("9.5");
+  await expect(detail(list.nth(1))).toHaveText("2 events · 39% of value");
+  await expect(list.nth(1).locator(".ds-row-value")).toHaveText("9.5");
 
   // The chart table: 7 in the first hour (12:00 on 9 Mar), 2.5 at 06:00, 15 in the last hour (11:00) = the peak.
   await page.getByText("Show table").click();
@@ -112,27 +119,27 @@ test("a CSV is read in the browser and every figure matches the hand calculation
   await period(page, "7D").click();
   await expect(period(page, "7D")).toHaveAttribute("aria-pressed", "true");
   const week = stats(page, "Last 7 days");
-  await expect(week).toContainText("Events5");
-  await expect(week).toContainText("Total value124.5");
-  await expect(week).toContainText("Segments3");
+  await expect(figure(week, "Events")).toHaveText("5");
+  await expect(figure(week, "Total value")).toHaveText("124.5");
+  await expect(figure(week, "Segments")).toHaveText("3");
   await expect(list.nth(0)).toContainText("gamma");
-  await expect(list.nth(0)).toContainText("80% of value");
+  await expect(detail(list.nth(0))).toHaveText("1 events · 80% of value");
   await expect(list.nth(1)).toContainText("alpha");
-  await expect(list.nth(1)).toContainText("12% of value");
+  await expect(detail(list.nth(1))).toHaveText("2 events · 12% of value");
   await expect(list.nth(2)).toContainText("beta");
-  await expect(list.nth(2)).toContainText("8% of value");
+  await expect(detail(list.nth(2))).toHaveText("2 events · 8% of value");
 
   // 30D: delta 1000 joins: 1,124.5, 6 events, 4 segments; delta 89%, gamma 9%, alpha 1%, beta 1%.
   await period(page, "30D").click();
   const own = new URL(page.url()).origin;
   expect(asked.filter((url) => new URL(url).origin !== own)).toEqual([]);
   const month = stats(page, "Last 30 days");
-  await expect(month).toContainText("Events6");
-  await expect(month).toContainText("Total value1,124.5");
-  await expect(month).toContainText("Segments4");
+  await expect(figure(month, "Events")).toHaveText("6");
+  await expect(figure(month, "Total value")).toHaveText("1,124.5");
+  await expect(figure(month, "Segments")).toHaveText("4");
   await expect(list.nth(0)).toContainText("delta");
-  await expect(list.nth(0)).toContainText("89% of value");
-  await expect(list.nth(1)).toContainText("9% of value");
+  await expect(detail(list.nth(0))).toHaveText("1 events · 89% of value");
+  await expect(detail(list.nth(1))).toHaveText("1 events · 9% of value");
   await settled(page);
 });
 
@@ -146,7 +153,7 @@ test("refunds below zero are listed as a signed table and shares are left out", 
     "refunds.csv",
     "timestamp,segment,value\n2026-03-10T12:00:00Z,a,10\n2026-03-10T11:00:00Z,a,-4\n2026-03-10T10:00:00Z,b,-8\n",
   );
-  await expect(stats(page, "Last 24 hours")).toContainText("Total value-2");
+  await expect(figure(stats(page, "Last 24 hours"), "Total value")).toHaveText("-2");
   await expect(page.getByText("Some hours sum below zero")).toBeVisible();
   const signed = page.getByRole("region", { name: "Value over time as a table" });
   await expect(signed.getByRole("row", { name: /^10:00 -8$/ })).toBeVisible();
@@ -155,8 +162,8 @@ test("refunds below zero are listed as a signed table and shares are left out", 
   await expect(page.getByText("Shares are left out: some segments sum below zero")).toBeVisible();
   const list = segments(page).getByRole("listitem");
   await expect(list.nth(0)).toContainText("a");
-  await expect(list.nth(0)).toContainText("6");
-  await expect(list.nth(1)).toContainText("-8");
+  await expect(list.nth(0).locator(".ds-row-value")).toHaveText("6");
+  await expect(list.nth(1).locator(".ds-row-value")).toHaveText("-8");
   await expect(page.getByText("% of value")).toHaveCount(0);
   await settled(page);
 });
@@ -221,20 +228,20 @@ test("CSV details: BOM, CRLF, epoch seconds and milliseconds, quoted cells, no s
   await expect(page.getByText("formats.csv · 4 rows read")).toBeVisible();
   await expect(page.locator("ul[role=alert]")).toHaveCount(0);
   const day = stats(page, "Last 24 hours");
-  await expect(day).toContainText("Total value14");
-  await expect(day).toContainText("Segments3");
+  await expect(figure(day, "Total value")).toHaveText("14");
+  await expect(figure(day, "Segments")).toHaveText("3");
   await expect(day).toContainText("Newest event12:00UTC10 Mar 2026");
   // 5 / 14 = 36%, 4 / 14 = 29%, 3 / 14 = 21%, 2 / 14 = 14%.
   const list = segments(page).getByRole("listitem");
   await expect(list).toHaveCount(4);
   await expect(list.nth(0)).toContainText("date-only");
-  await expect(list.nth(0)).toContainText("36% of value");
+  await expect(detail(list.nth(0))).toHaveText("1 events · 36% of value");
   await expect(list.nth(1)).toContainText("No segment");
-  await expect(list.nth(1)).toContainText("29% of value");
+  await expect(detail(list.nth(1))).toHaveText("1 events · 29% of value");
   await expect(list.nth(2)).toContainText(/line\s*break/);
-  await expect(list.nth(2)).toContainText("21% of value");
+  await expect(detail(list.nth(2))).toHaveText("1 events · 21% of value");
   await expect(list.nth(3)).toContainText("north, west");
-  await expect(list.nth(3)).toContainText("14% of value");
+  await expect(detail(list.nth(3))).toHaveText("1 events · 14% of value");
   await settled(page);
 });
 
@@ -244,12 +251,12 @@ test("a long segment list is shown 50 at a time, largest first", async ({ page }
   const rows = ["timestamp,segment,value"];
   for (let i = 1; i <= 120; i += 1) rows.push(`2026-03-10T12:00:00Z,s${i},${i}`);
   await loadFile(page, "many.csv", rows.join("\n"));
-  await expect(stats(page, "Last 24 hours")).toContainText("Total value7,260");
-  await expect(stats(page, "Last 24 hours")).toContainText("Segments120");
+  await expect(figure(stats(page, "Last 24 hours"), "Total value")).toHaveText("7,260");
+  await expect(figure(stats(page, "Last 24 hours"), "Segments")).toHaveText("120");
   const list = segments(page).getByRole("listitem");
   await expect(list).toHaveCount(50);
   await expect(list.first()).toContainText("s120");
-  await expect(list.first()).toContainText("2% of value");
+  await expect(detail(list.first())).toHaveText("1 events · 2% of value");
   await expect(page.getByText("Showing 50 of 120 segments, largest first.")).toBeVisible();
   await page.getByRole("button", { name: "Show 50 more" }).click();
   await expect(list).toHaveCount(100);
@@ -265,10 +272,12 @@ test("the MCP endpoint summarises a CSV the same way, and rejects bad calls", as
 }) => {
   const call = (params: unknown, id = 1) =>
     request.post("/api/mcp", { data: { jsonrpc: "2.0", id, method: "tools/call", params } });
-  const ok = await (
-    await call({ name: "summarize_events_csv", arguments: { csv: CSV, window: "24H" } })
-  ).json();
-  const summary = JSON.parse(ok.result.content[0].text);
+  const answered = async (args: unknown) => {
+    const response = await call({ name: "summarize_events_csv", arguments: args });
+    expect(response.status()).toBe(200);
+    return JSON.parse((await response.json()).result.content[0].text);
+  };
+  const summary = await answered({ csv: CSV, window: "24H" });
   expect(summary).toMatchObject({
     window: "24H",
     rowsRead: 6,
@@ -277,10 +286,7 @@ test("the MCP endpoint summarises a CSV the same way, and rejects bad calls", as
     segments: 2,
     lastObservation: "2026-03-10T12:00:00.000Z",
   });
-  const week = JSON.parse(
-    (await (await call({ name: "summarize_events_csv", arguments: { csv: CSV } })).json()).result
-      .content[0].text,
-  );
+  const week = await answered({ csv: CSV });
   expect(week).toMatchObject({ window: "7D", total: 124.5, eventCount: 5, segments: 3 });
   const bad = await (
     await call({ name: "summarize_events_csv", arguments: { csv: CSV, window: "1Y" } })
