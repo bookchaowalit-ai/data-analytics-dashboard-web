@@ -21,7 +21,7 @@ html, body { margin: 0; background: var(--ds-bg); }
 @media (max-width: 396px) { .sl-empty[data-opening] { min-height: 1195px; } }
 .sl-opening { position: relative; }
 .sl-pending { visibility: hidden; }
-.sl-now { position: absolute; inset: 0 auto auto 0; white-space: nowrap; }
+.sl-now { position: absolute; inset: 0 0 auto; }
 /* Without JavaScript the sample never arrives: leave only the note that says so. */
 @media (scripting: none) {
   .sl-empty[data-opening] { min-height: 0; }

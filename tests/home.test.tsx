@@ -130,6 +130,17 @@ describe("Signal Ledger on the Dashboard shell", () => {
     expect($(".sl-empty")?.hasAttribute("data-opening")).toBe(false);
   });
 
+  it("ignores a slow file read that ends after a newer choice", async () => {
+    let fail: (error: Error) => void = () => {};
+    const slow = new File(["x"], "slow.csv", { type: "text/csv" });
+    Object.defineProperty(slow, "text", { value: () => new Promise((_, reject) => { fail = reject; }) });
+    await upload(slow);
+    await upload(new File(["timestamp,segment,value\n2026-11-19T10:00:00Z,web,3"], "second.csv", { type: "text/csv" }));
+    await act(async () => fail(new Error("NotReadableError")));
+    expect($(".sl-issues")).toBeNull();
+    expect($("#source-heading + p")?.textContent).toBe("second.csv · 1 rows read");
+  });
+
   it("clears the sample to an honest empty state, then loads it again from there", () => {
     press(button("Clear sample")!);
     expect($(".ds-head .ds-pill")?.textContent).toBe("No data yet");

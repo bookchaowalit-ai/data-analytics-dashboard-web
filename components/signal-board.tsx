@@ -58,6 +58,8 @@ export function SignalBoard() {
   const fileRef = useRef<HTMLInputElement>(null);
   // Set once the visitor picks a file, loads the sample or clears, so the sample that opens the page never overwrites their choice.
   const visitorChose = useRef(false);
+  // Counts the visitor's choices, so a slow file read that ends after a newer choice changes nothing.
+  const choice = useRef(0);
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
@@ -114,6 +116,7 @@ export function SignalBoard() {
     event.target.value = "";
     if (!file) return;
     visitorChose.current = true;
+    const mine = ++choice.current;
     if (file.size > MAX_FILE_BYTES) {
       // Refused before the sample started: the sample will not come, so stop saying it is being made.
       setOpening(false);
@@ -124,16 +127,19 @@ export function SignalBoard() {
     try {
       text = await file.text();
     } catch {
+      if (mine !== choice.current) return;
       // Moved, deleted or locked since it was picked. What was on screen stays, as with a file that is too large.
       setOpening(false);
       setIssues(["The file could not be read. Check that it is still there, then choose it again."]);
       return;
     }
+    if (mine !== choice.current) return;
     load(text, { kind: "file", name: file.name });
   };
 
   const loadSample = () => {
     visitorChose.current = true;
+    choice.current += 1;
     load(sampleCsv(Date.now()), { kind: "demo" });
   };
   const loadSampleFromEmpty = () => {
@@ -142,6 +148,7 @@ export function SignalBoard() {
   };
   const clear = () => {
     visitorChose.current = true;
+    choice.current += 1;
     focusNext.current = "file";
     setOpening(false);
     setEvents([]);
