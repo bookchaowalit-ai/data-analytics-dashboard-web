@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, open, ready, test } from "./fixtures";
 
 /** A page is settled when React controls it and its stylesheet is applied. */
@@ -12,13 +12,6 @@ async function settled(page: Page) {
   );
   await ready(page);
 }
-
-// Whole figures only: "8%" must not pass on "18%", nor "24.5" on "24.55" or "124.5".
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const figure = (label: string, value: string) =>
-  new RegExp(`${literal(label)}${literal(value)}(?![.,]?\\d)`);
-const share = (percent: number, before = "") =>
-  new RegExp(`(?<![\\d.,-])${literal(before)}${percent}% of value`);
 
 // Worked out by hand. The newest event is 10 Mar 2026 12:00 UTC, so every window ends there.
 //   24H = after 9 Mar 12:00: alpha 10 + alpha 5 + beta 2.5 + beta 7 = 24.5 (4 events, 2 segments)
@@ -42,6 +35,13 @@ const file = (name: string, text: string | Buffer) => ({
 const chooser = (page: Page) => page.getByLabel("Choose CSV file");
 const stats = (page: Page, period: string) =>
   page.getByRole("list", { name: `${period} at a glance` });
+// The whole text of one element, so "8%" does not pass on "18%", nor "24.5" on "124.5".
+const figure = (list: Locator, label: string) =>
+  list
+    .getByRole("listitem")
+    .filter({ has: list.page().locator(".ds-stat-label", { hasText: label }) })
+    .locator(".ds-stat-value");
+const detail = (row: Locator) => row.locator(".ds-row-detail");
 const segments = (page: Page) =>
   page
     .getByRole("region")
@@ -62,7 +62,7 @@ test("opens on the sample: figures agree with each other and the data is labelle
   await expect(page.getByText("Sample data generated in this browser")).toBeVisible();
   await period(page, "30D").click();
   const glance = stats(page, "Last 30 days");
-  await expect(glance).toContainText(figure("Segments", "3"));
+  await expect(figure(glance, "Segments")).toHaveText("3");
   // 400 events of value 1 each: nearly all fall in the newest 30 days; events = total value.
   const text = (await glance.innerText()).replace(/\s+/g, " ");
   const events = Number(/Events ([\d,]+)/i.exec(text)![1].replace(/,/g, ""));
@@ -94,17 +94,17 @@ test("a CSV is read in the browser and every figure matches the hand calculation
 
   // 24H: 24.5 over 4 events; alpha 15 = 61%, beta 9.5 = 39%; newest 12:00 on 10 Mar 2026.
   const day = stats(page, "Last 24 hours");
-  await expect(day).toContainText(figure("Events", "4"));
-  await expect(day).toContainText(figure("Total value", "24.5"));
-  await expect(day).toContainText(figure("Segments", "2"));
+  await expect(figure(day, "Events")).toHaveText("4");
+  await expect(figure(day, "Total value")).toHaveText("24.5");
+  await expect(figure(day, "Segments")).toHaveText("2");
   await expect(day).toContainText("Newest event12:00UTC10 Mar 2026");
   const list = segments(page).getByRole("listitem");
   await expect(list).toHaveCount(2);
   await expect(list.nth(0)).toContainText("alpha");
-  await expect(list.nth(0)).toContainText(share(61, "2 events · "));
+  await expect(detail(list.nth(0))).toHaveText("2 events · 61% of value");
   await expect(list.nth(0).locator(".ds-row-value")).toHaveText("15");
   await expect(list.nth(1)).toContainText("beta");
-  await expect(list.nth(1)).toContainText(share(39, "2 events · "));
+  await expect(detail(list.nth(1))).toHaveText("2 events · 39% of value");
   await expect(list.nth(1).locator(".ds-row-value")).toHaveText("9.5");
 
   // The chart table: 7 in the first hour (12:00 on 9 Mar), 2.5 at 06:00, 15 in the last hour (11:00) = the peak.
@@ -119,27 +119,27 @@ test("a CSV is read in the browser and every figure matches the hand calculation
   await period(page, "7D").click();
   await expect(period(page, "7D")).toHaveAttribute("aria-pressed", "true");
   const week = stats(page, "Last 7 days");
-  await expect(week).toContainText(figure("Events", "5"));
-  await expect(week).toContainText(figure("Total value", "124.5"));
-  await expect(week).toContainText(figure("Segments", "3"));
+  await expect(figure(week, "Events")).toHaveText("5");
+  await expect(figure(week, "Total value")).toHaveText("124.5");
+  await expect(figure(week, "Segments")).toHaveText("3");
   await expect(list.nth(0)).toContainText("gamma");
-  await expect(list.nth(0)).toContainText(share(80));
+  await expect(detail(list.nth(0))).toHaveText("1 events · 80% of value");
   await expect(list.nth(1)).toContainText("alpha");
-  await expect(list.nth(1)).toContainText(share(12));
+  await expect(detail(list.nth(1))).toHaveText("2 events · 12% of value");
   await expect(list.nth(2)).toContainText("beta");
-  await expect(list.nth(2)).toContainText(share(8));
+  await expect(detail(list.nth(2))).toHaveText("2 events · 8% of value");
 
   // 30D: delta 1000 joins: 1,124.5, 6 events, 4 segments; delta 89%, gamma 9%, alpha 1%, beta 1%.
   await period(page, "30D").click();
   const own = new URL(page.url()).origin;
   expect(asked.filter((url) => new URL(url).origin !== own)).toEqual([]);
   const month = stats(page, "Last 30 days");
-  await expect(month).toContainText(figure("Events", "6"));
-  await expect(month).toContainText(figure("Total value", "1,124.5"));
-  await expect(month).toContainText(figure("Segments", "4"));
+  await expect(figure(month, "Events")).toHaveText("6");
+  await expect(figure(month, "Total value")).toHaveText("1,124.5");
+  await expect(figure(month, "Segments")).toHaveText("4");
   await expect(list.nth(0)).toContainText("delta");
-  await expect(list.nth(0)).toContainText(share(89));
-  await expect(list.nth(1)).toContainText(share(9));
+  await expect(detail(list.nth(0))).toHaveText("1 events · 89% of value");
+  await expect(detail(list.nth(1))).toHaveText("1 events · 9% of value");
   await settled(page);
 });
 
@@ -153,7 +153,7 @@ test("refunds below zero are listed as a signed table and shares are left out", 
     "refunds.csv",
     "timestamp,segment,value\n2026-03-10T12:00:00Z,a,10\n2026-03-10T11:00:00Z,a,-4\n2026-03-10T10:00:00Z,b,-8\n",
   );
-  await expect(stats(page, "Last 24 hours")).toContainText(figure("Total value", "-2"));
+  await expect(figure(stats(page, "Last 24 hours"), "Total value")).toHaveText("-2");
   await expect(page.getByText("Some hours sum below zero")).toBeVisible();
   const signed = page.getByRole("region", { name: "Value over time as a table" });
   await expect(signed.getByRole("row", { name: /^10:00 -8$/ })).toBeVisible();
@@ -228,20 +228,20 @@ test("CSV details: BOM, CRLF, epoch seconds and milliseconds, quoted cells, no s
   await expect(page.getByText("formats.csv · 4 rows read")).toBeVisible();
   await expect(page.locator("ul[role=alert]")).toHaveCount(0);
   const day = stats(page, "Last 24 hours");
-  await expect(day).toContainText(figure("Total value", "14"));
-  await expect(day).toContainText(figure("Segments", "3"));
+  await expect(figure(day, "Total value")).toHaveText("14");
+  await expect(figure(day, "Segments")).toHaveText("3");
   await expect(day).toContainText("Newest event12:00UTC10 Mar 2026");
   // 5 / 14 = 36%, 4 / 14 = 29%, 3 / 14 = 21%, 2 / 14 = 14%.
   const list = segments(page).getByRole("listitem");
   await expect(list).toHaveCount(4);
   await expect(list.nth(0)).toContainText("date-only");
-  await expect(list.nth(0)).toContainText(share(36));
+  await expect(detail(list.nth(0))).toHaveText("1 events · 36% of value");
   await expect(list.nth(1)).toContainText("No segment");
-  await expect(list.nth(1)).toContainText(share(29));
+  await expect(detail(list.nth(1))).toHaveText("1 events · 29% of value");
   await expect(list.nth(2)).toContainText(/line\s*break/);
-  await expect(list.nth(2)).toContainText(share(21));
+  await expect(detail(list.nth(2))).toHaveText("1 events · 21% of value");
   await expect(list.nth(3)).toContainText("north, west");
-  await expect(list.nth(3)).toContainText(share(14));
+  await expect(detail(list.nth(3))).toHaveText("1 events · 14% of value");
   await settled(page);
 });
 
@@ -251,12 +251,12 @@ test("a long segment list is shown 50 at a time, largest first", async ({ page }
   const rows = ["timestamp,segment,value"];
   for (let i = 1; i <= 120; i += 1) rows.push(`2026-03-10T12:00:00Z,s${i},${i}`);
   await loadFile(page, "many.csv", rows.join("\n"));
-  await expect(stats(page, "Last 24 hours")).toContainText(figure("Total value", "7,260"));
-  await expect(stats(page, "Last 24 hours")).toContainText(figure("Segments", "120"));
+  await expect(figure(stats(page, "Last 24 hours"), "Total value")).toHaveText("7,260");
+  await expect(figure(stats(page, "Last 24 hours"), "Segments")).toHaveText("120");
   const list = segments(page).getByRole("listitem");
   await expect(list).toHaveCount(50);
   await expect(list.first()).toContainText("s120");
-  await expect(list.first()).toContainText(share(2));
+  await expect(detail(list.first())).toHaveText("1 events · 2% of value");
   await expect(page.getByText("Showing 50 of 120 segments, largest first.")).toBeVisible();
   await page.getByRole("button", { name: "Show 50 more" }).click();
   await expect(list).toHaveCount(100);
