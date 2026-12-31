@@ -16,20 +16,21 @@ concurrency:
 
 jobs:
   web:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/ci-node.yml@87dc5e1c7e0416886a6371d5a101bb2ccba38edd # v1.1.1
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/ci-node.yml@5a8b543d5ea8ae6285fcaba8f557b1532003154a # v1.9.1
     with:
       node-version: "22"
       require-tests: true # ADR-0004: fail if the test script disappears
+      max-skipped: "0" # no test is skipped: a skipped one fails the run
       # lint, typecheck and test run the package.json scripts (auto), as the previous workflow did.
       # Kept from the previous workflow: the production Next.js build.
       build-command: NEXT_TELEMETRY_DISABLED=1 npm run build
 
   # ADR-0007 design floor (12 rules, 5 widths) on the production build.
   design-floor:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@3c5e72882cb0f65269df2903d38c891004f2cdd9 # v1.6.11
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@5a8b543d5ea8ae6285fcaba8f557b1532003154a # v1.9.1
     with:
       node-version: "22"
       build-command: NEXT_TELEMETRY_DISABLED=1 npm run build
 
   security:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@493a7f5c322219e61245cf17f1fa34de2c35a22b # v1.6.6
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@5a8b543d5ea8ae6285fcaba8f557b1532003154a # v1.9.1
